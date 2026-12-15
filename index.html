@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serba Convert</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#17181c;--line:#d5d8de;--accent:#2457d6}
+@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1b1e24;--text:#eceef2;--line:#343944;--accent:#6d97ff}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:640px;margin:auto;padding:16px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+[hidden]{display:none!important}
+label{display:block;margin-top:10px;font-size:14px}
+input,select,textarea,button{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+button{cursor:pointer;margin-top:10px}
+nav button{width:auto;margin:0}
+button.on,button.go{background:var(--accent);border-color:var(--accent);color:#fff}
+a{color:var(--accent);display:block;margin-top:8px;word-break:break-all}
+.msg{min-height:24px;margin-top:8px;word-break:break-word}
+</style>
+</head>
+<body>
+<main>
+<h1>Serba Convert</h1>
+<p>Semua diproses di perangkatmu, file tidak diunggah. Tab Dokumen perlu internet.</p>
+<nav>
+  <button data-tab="unit" class="on">Satuan</button>
+  <button data-tab="doc">Dokumen</button>
+  <button data-tab="img">Gambar</button>
+  <button data-tab="word">Word → PDF</button>
+  <button data-tab="text">Teks & Data</button>
+  <button data-tab="num">Bilangan</button>
+  <button data-tab="audio">Audio</button>
+</nav>
+
+<section id="unit">
+  <label>Kategori<select id="cat"></select></label>
+  <label>Nilai<input id="val" inputmode="decimal" value="1"></label>
+  <label>Dari<select id="from"></select></label>
+  <label>Ke<select id="to"></select></label>
+  <button id="swap">⇅ Tukar</button>
+  <h2 class="msg" id="unitOut"></h2>
+</section>
+
+<section id="doc" hidden>
+  <label>Jenis<select id="docMode"></select></label>
+  <label>Pilih file<input type="file" id="docFile"></label>
+  <button class="go" id="docGo">Convert</button>
+  <div class="msg" id="docOut"></div>
+</section>
+
+<section id="img" hidden>
+  <label>Pilih gambar (boleh banyak)<input type="file" id="imgFile" accept="image/*" multiple></label>
+  <label>Ubah ke<select id="imgType">
+    <option value="image/jpeg">JPG</option><option value="image/png">PNG</option>
+    <option value="image/webp">WEBP</option><option value="pdf">PDF (digabung)</option>
+  </select></label>
+  <button class="go" id="imgGo">Convert</button>
+  <div class="msg" id="imgOut"></div>
+</section>
+
+<section id="word" hidden>
+  <label>Pilih file Word (.docx)<input type="file" id="docFile" accept=".docx"></label>
+  <button class="go" id="docGo">Convert ke PDF</button>
+  <div class="msg" id="docOut"></div>
+</section>
+
+<section id="text" hidden>
+  <label>Jenis<select id="mode">
+    <option value="csvjson">CSV → JSON</option><option value="jsoncsv">JSON → CSV</option>
+    <option value="b64e">Teks → Base64</option><option value="b64d">Base64 → Teks</option>
+    <option value="urle">Teks → URL encode</option><option value="urld">URL decode → Teks</option>
+    <option value="upper">HURUF BESAR</option><option value="lower">huruf kecil</option>
+  </select></label>
+  <label>Input<textarea id="textIn" rows="6"></textarea></label>
+  <button class="go" id="textGo">Convert</button>
+  <label>Hasil<textarea id="textOut" rows="6" readonly></textarea></label>
+</section>
+
+<section id="num" hidden>
+  <label>Angka bulat<input id="numIn" value="255" autocapitalize="off"></label>
+  <label>Basis asal<select id="base">
+    <option value="10">Desimal</option><option value="2">Biner</option>
+    <option value="8">Oktal</option><option value="16">Heksadesimal</option>
+  </select></label>
+  <div class="msg" id="numOut"></div>
+</section>
+
+<section id="audio" hidden>
+  <label>Pilih audio / video<input type="file" id="audFile" accept="audio/*,video/*"></label>
+  <button class="go" id="audGo">Convert ke WAV</button>
+  <div class="msg" id="audOut"></div>
+</section>
+</main>
+
+<style>
+.page{width:794px;min-height:1123px;padding:72px;background:#fff;color:#000;font:15px/1.5 "Times New Roman",serif;overflow-wrap:break-word;display:flow-root}
+.page img{max-width:100%;max-height:900px}
+.page table{border-collapse:collapse;width:100%;margin:8px 0}
+.page td,.page th{border:1px solid #000;padding:4px 8px;vertical-align:top}
+.page a{display:inline;color:#000;margin:0}
+.page p{margin:0 0 8px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== b.dataset.tab);
+});
+
+/* ---------- Satuan: faktor terhadap satuan dasar ---------- */
+const UNITS = {
+  Panjang:{mm:.001,cm:.01,m:1,km:1000,inci:.0254,kaki:.3048,yard:.9144,mil:1609.344},
+  Berat:{mg:1e-6,g:.001,kg:1,ton:1000,ons:.1,pon:.45359237,oz:.028349523125},
+  Suhu:{'°C':0,'°F':0,K:0,'°R':0},
+  Luas:{'cm²':1e-4,'m²':1,are:100,hektar:10000,'km²':1e6},
+  Volume:{mL:.001,L:1,'m³':1000,'galon US':3.785411784},
+  Waktu:{detik:1,menit:60,jam:3600,hari:86400,minggu:604800},
+  Kecepatan:{'m/s':1,'km/jam':1/3.6,mph:.44704,knot:1852/3600},
+  Data:{B:1,KB:1024,MB:1024**2,GB:1024**3,TB:1024**4},
+  Tekanan:{Pa:1,kPa:1000,bar:1e5,atm:101325,mmHg:133.322387415,psi:6894.757293},
+  Energi:{J:1,kJ:1000,kal:4.184,kkal:4184,kWh:3.6e6}
+};
+const toC = {'°C':v=>v,'°F':v=>(v-32)*5/9,K:v=>v-273.15,'°R':v=>v*5/4};
+const fromC = {'°C':v=>v,'°F':v=>v*9/5+32,K:v=>v+273.15,'°R':v=>v*4/5};
+
+const fill = (sel, list) => sel.replaceChildren(...list.map(x => new Option(x)));
+fill($('cat'), Object.keys(UNITS));
+function setCat(){
+  const u = Object.keys(UNITS[$('cat').value]);
+  fill($('from'), u); fill($('to'), u); $('to').selectedIndex = 1; calc();
+}
+function calc(){
+  const raw = $('val').value.trim().replace(',', '.'), v = Number(raw);
+  if (!raw || !isFinite(v)) return $('unitOut').textContent = 'Masukkan angka';
+  const c = $('cat').value, f = $('from').value, t = $('to').value;
+  const r = c === 'Suhu' ? fromC[t](toC[f](v)) : v * UNITS[c][f] / UNITS[c][t];
+  $('unitOut').textContent = `${v} ${f} = ${Number(r.toPrecision(10))} ${t}`;
+}
+$('cat').onchange = setCat;
+$('val').oninput = $('from').onchange = $('to').onchange = calc;
+$('swap').onclick = () => { [$('from').value, $('to').value] = [$('to').value, $('from').value]; calc(); };
+setCat();
+
+/* ---------- Unduhan ---------- */
+function link(box, blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.textContent = '⬇ ' + name;
+  box.append(a);
+}
+
+/* ---------- Gambar ---------- */
+async function toCanvas(file, white){
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement('canvas');
+  c.width = bmp.width; c.height = bmp.height;
+  const x = c.getContext('2d');
+  if (white){ x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+  x.drawImage(bmp, 0, 0);
+  return c;
+}
+const blobOf = (c, type) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error('Gambar terlalu besar')), type, .92));
+
+function makePdf(pages){
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const push = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1, () => push('<</Type/Catalog/Pages 2 0 R>>'));
+  obj(2, () => push(`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3+i*3} 0 R`).join(' ')}]>>`));
+  pages.forEach((p, i) => {
+    const n = 3 + i*3, W = 595, H = +(595 * p.h / p.w).toFixed(2);
+    obj(n, () => push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`));
+    const s = `q ${W} 0 0 ${H} 0 0 cm /I Do Q`;
+    obj(n+1, () => push(`<</Length ${s.length}>>\nstream\n${s}\nendstream`));
+    obj(n+2, () => {
+      push(`<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.data.length}>>\nstream\n`);
+      push(p.data); push('\nendstream');
+    });
+  });
+  const xref = len, total = 3 + pages.length*3;
+  push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for (let n = 1; n < total; n++) push(String(offs[n]).padStart(10, '0') + ' 00000 n \n');
+  push(`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, {type:'application/pdf'});
+}
+
+$('imgGo').onclick = async () => {
+  const files = [...$('imgFile').files], type = $('imgType').value, out = $('imgOut');
+  if (!files.length) return out.textContent = 'Pilih gambar dulu';
+  out.textContent = 'Memproses...'; $('imgGo').disabled = true;
+  try {
+    const results = [];
+    for (const f of files){
+      const c = await toCanvas(f, type === 'pdf' || type === 'image/jpeg');
+      const blob = await blobOf(c, type === 'pdf' ? 'image/jpeg' : type);
+      results.push({blob, w:c.width, h:c.height, name:f.name.replace(/\.[^.]+$/, '')});
+    }
+    out.textContent = '';
+    if (type === 'pdf'){
+      for (const r of results) r.data = new Uint8Array(await r.blob.arrayBuffer());
+      link(out, makePdf(results), 'gabungan.pdf');
+    } else {
+      results.forEach(r => link(out, r.blob, `${r.name}.${r.blob.type.split('/')[1].replace('jpeg','jpg')}`));
+    }
+  } catch (e) { out.textContent = 'Gagal: ' + e.message; }
+  $('imgGo').disabled = false;
+};
+
+/* ---------- Word ke PDF ---------- */
+// Isi dibagi per halaman A4; tabel dan daftar boleh terpotong antar baris/butir.
+function paginate(html, holder){
+  const src = document.createElement('div'); src.innerHTML = html;
+  const pages = [];
+  const newPage = () => { const p = document.createElement('div'); p.className = 'page'; holder.append(p); pages.push(p); return p; };
+  let page = newPage();
+  const full = () => page.offsetHeight > 1124;
+  for (const el of [...src.children]){
+    const split = ['TABLE','UL','OL'].includes(el.tagName);
+    if (!split){
+      page.append(el);
+      if (full() && page.children.length > 1){ page = newPage(); page.append(el); }
+      continue;
+    }
+    const items = el.tagName === 'TABLE' ? [...el.rows] : [...el.children];
+    let box, start = el.start || 1;
+    const open = () => { box = el.cloneNode(false); if (el.tagName === 'OL') box.start = start; page.append(box); };
+    open();
+    for (const item of items){
+      box.append(item);
+      if (full() && (box.children.length > 1 || page.children.length > 1)){
+        item.remove(); if (!box.children.length) box.remove();
+        page = newPage(); open(); box.append(item);
+      }
+      start++;
+    }
+  }
+  return pages;
+}
+$('docGo').onclick = async () => {
+  const f = $('docFile').files[0], out = $('docOut');
+  if (!f) return out.textContent = 'Pilih file dulu';
+  if (!window.mammoth || !window.html2canvas) return out.textContent = 'Library gagal dimuat. Cek koneksi internet lalu muat ulang.';
+  out.textContent = 'Memproses...'; $('docGo').disabled = true;
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:absolute;left:-10000px;top:0';
+  document.body.append(holder);
+  try {
+    const { value } = await mammoth.convertToHtml({arrayBuffer: await f.arrayBuffer()});
+    await Promise.all([...new DOMParser().parseFromString(value, 'text/html').images].map(i => i.decode().catch(() => {})));
+    const pages = paginate(value, holder), done = [];
+    for (const [i, p] of pages.entries()){
+      out.textContent = `Halaman ${i+1} dari ${pages.length}...`;
+      await Promise.all([...p.querySelectorAll('img')].map(x => x.decode().catch(() => {})));
+      const c = await html2canvas(p, {scale:2, backgroundColor:'#fff', logging:false});
+      const data = new Uint8Array(await (await blobOf(c, 'image/jpeg')).arrayBuffer());
+      done.push({data, w:c.width, h:c.height});
+    }
+    out.textContent = '';
+    link(out, makePdf(done), f.name.replace(/\.[^.]+$/, '') + '.pdf');
+  } catch (e) { out.textContent = 'Gagal: pastikan filenya .docx. ' + e.message; }
+  holder.remove(); $('docGo').disabled = false;
+};
+
+/* ---------- Teks & data ---------- */
+function parseCSV(s){
+  const first = s.split('\n')[0];
+  const d = first.split(';').length > first.split(',').length ? ';' : ',';
+  const rows = [[]]; let cell = '', q = false;
+  for (let i = 0; i < s.length; i++){
+    const ch = s[i];
+    if (q){
+      if (ch === '"'){ if (s[i+1] === '"'){ cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"' && !cell) q = true;
+    else if (ch === d){ rows.at(-1).push(cell); cell = ''; }
+    else if (ch === '\n'){ rows.at(-1).push(cell); cell = ''; rows.push([]); }
+    else if (ch !== '\r') cell += ch;
+  }
+  rows.at(-1).push(cell);
+  return rows.filter(r => r.length > 1 || r[0] !== '');
+}
+const OPS = {
+  csvjson: s => { const [h = [], ...r] = parseCSV(s); return JSON.stringify(r.map(x => Object.fromEntries(h.map((k, i) => [k, x[i] ?? '']))), null, 2); },
+  jsoncsv: s => {
+    const data = [JSON.parse(s)].flat();
+    if (!data.every(o => o && typeof o === 'object')) throw Error('JSON harus berupa objek atau daftar objek');
+    const h = [...new Set(data.flatMap(Object.keys))];
+    const esc = v => { v = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",;\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+    return [h, ...data.map(o => h.map(k => o[k]))].map(r => r.map(esc).join(',')).join('\n');
+  },
+  b64e: s => { let b = ''; new TextEncoder().encode(s).forEach(x => b += String.fromCharCode(x)); return btoa(b); },
+  b64d: s => new TextDecoder().decode(Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0))),
+  urle: encodeURIComponent,
+  urld: decodeURIComponent,
+  upper: s => s.toUpperCase(),
+  lower: s => s.toLowerCase()
+};
+$('textGo').onclick = () => {
+  try { $('textOut').value = OPS[$('mode').value]($('textIn').value); }
+  catch (e) { $('textOut').value = 'Gagal: ' + e.message; }
+};
+
+/* ---------- Bilangan ---------- */
+function numCalc(){
+  const s = $('numIn').value.trim(), b = +$('base').value;
+  const digits = '0123456789abcdef'.slice(0, b);
+  if (!s || ![...s.toLowerCase()].every(c => digits.includes(c))) return $('numOut').textContent = 'Angka tidak cocok dengan basisnya';
+  const n = [...s.toLowerCase()].reduce((a, c) => a * BigInt(b) + BigInt(digits.indexOf(c)), 0n);
+  $('numOut').replaceChildren(...[['Desimal',10],['Biner',2],['Oktal',8],['Heksa',16]].map(([name, r]) => {
+    const p = document.createElement('p'); p.textContent = `${name}: ${n.toString(r).toUpperCase()}`; return p;
+  }));
+}
+$('numIn').oninput = $('base').onchange = numCalc;
+numCalc();
+
+/* ---------- Dokumen ---------- */
+const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/';
+const LIBS = {
+  mammoth:[CDN+'mammoth/1.8.0/mammoth.browser.min.js'],
+  pdfmake:[CDN+'pdfmake/0.2.10/pdfmake.min.js', CDN+'pdfmake/0.2.10/vfs_fonts.min.js'],
+  html:['https://cdn.jsdelivr.net/npm/html-to-pdfmake@2.5.13/browser.js'],
+  pdfjs:[CDN+'pdf.js/3.11.174/pdf.min.js', CDN+'pdf.js/3.11.174/pdf.worker.min.js'],
+  pdflib:[CDN+'pdf-lib/1.17.1/pdf-lib.min.js'],
+  xlsx:[CDN+'xlsx/0.18.5/xlsx.full.min.js'],
+  zip:[CDN+'jszip/3.10.1/jszip.min.js']
+};
+const loaded = {};
+const script = src => loaded[src] ||= new Promise((ok, no) => {
+  const el = document.createElement('script');
+  el.src = src; el.onload = ok;
+  el.onerror = () => { delete loaded[src]; el.remove(); no(Error('Gagal memuat pustaka, cek internet')); };
+  document.head.append(el);
+});
+const need = async (...names) => { for (const n of names) for (const src of LIBS[n]) await script(src); };
+
+const escXml = s => s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function makeDocx(text){
+  await need('zip');
+  const body = text.split(/\r?\n/).map(l => l === '\f'
+    ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+    : `<w:p><w:r><w:t xml:space="preserve">${escXml(l)}</w:t></w:r></w:p>`).join('');
+  const z = new JSZip(), head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  z.file('[Content_Types].xml', head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  z.file('_rels/.rels', head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/document.xml', head + `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`);
+  return z.generateAsync({type:'blob'});
+}
+
+async function pdfFrom(content, extra){
+  await need('pdfmake');
+  return new Promise((ok, no) => {
+    try { pdfMake.createPdf({content, ...extra}).getBlob(ok); } catch (e) { no(e); }
+  });
+}
+async function wordToPdf(buf){
+  await need('mammoth', 'pdfmake', 'html');
+  const {value} = await mammoth.convertToHtml({arrayBuffer:buf});
+  const dom = new DOMParser().parseFromString(value, 'text/html');
+  dom.querySelectorAll('img').forEach(i => { if (!/^data:image\/(png|jpe?g);/.test(i.getAttribute('src'))) i.remove(); });
+  const content = htmlToPdfmake(dom.body.innerHTML, {tableAutoSize:true});
+  (function fit(n){
+    if (Array.isArray(n)) return n.forEach(fit);
+    if (!n || typeof n !== 'object') return;
+    if (n.image){ delete n.width; delete n.height; n.fit = [515, 700]; }
+    Object.values(n).forEach(fit);
+  })(content);
+  return pdfFrom(content, {defaultStyle:{fontSize:11}});
+}
+
+async function openPdf(buf){
+  await need('pdfjs');
+  return pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+}
+async function pdfText(buf){
+  const pdf = await openPdf(buf), pages = [];
+  for (let n = 1; n <= pdf.numPages; n++){
+    const {items} = await (await pdf.getPage(n)).getTextContent();
+    pages.push(items.map(i => i.str + (i.hasEOL ? '\n' : '')).join(''));
+  }
+  if (!pages.join('').trim()) throw Error('PDF ini tidak punya teks (mungkin hasil scan)');
+  return pages;
+}
+async function pdfToJpg(buf, name){
+  const pdf = await openPdf(buf), shots = [];
+  for (let n = 1; n <= pdf.numPages; n++){
+    const page = await pdf.getPage(n), viewport = page.getViewport({scale:2});
+    const c = document.createElement('canvas'); c.width = viewport.width; c.height = viewport.height;
+    await page.render({canvasContext:c.getContext('2d'), viewport}).promise;
+    shots.push(await blobOf(c, 'image/jpeg'));
+  }
+  if (shots.length === 1) return [shots[0], name + '.jpg'];
+  await need('zip');
+  const z = new JSZip();
+  shots.forEach((b, i) => z.file(`${name}-hal${i+1}.jpg`, b));
+  return [await z.generateAsync({type:'blob'}), name + '-jpg.zip'];
+}
+const pdfBlob = async doc => new Blob([await doc.save()], {type:'application/pdf'});
+async function mergePdf(files){
+  await need('pdflib');
+  const out = await PDFLib.PDFDocument.create();
+  for (const f of files){
+    const src = await PDFLib.PDFDocument.load(await f.arrayBuffer());
+    (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+  }
+  return pdfBlob(out);
+}
+async function splitPdf(buf, name){
+  await need('pdflib', 'zip');
+  const src = await PDFLib.PDFDocument.load(buf), z = new JSZip();
+  for (const i of src.getPageIndices()){
+    const one = await PDFLib.PDFDocument.create();
+    one.addPage((await one.copyPages(src, [i]))[0]);
+    z.file(`${name}-hal${i+1}.pdf`, await one.save());
+  }
+  return z.generateAsync({type:'blob'});
+}
+
+async function readBook(buf){ await need('xlsx'); return XLSX.read(buf); }
+async function excelToPdf(buf){
+  const wb = await readBook(buf), content = [];
+  let wide = false;
+  for (const name of wb.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:false, defval:''});
+    const cols = Math.max(0, ...rows.map(r => r.length));
+    if (!cols) continue;
+    wide ||= cols > 6;
+    content.push({text:name, bold:true, margin:[0,0,0,8], pageBreak:content.length ? 'before' : undefined});
+    content.push({table:{body:rows.map(r => Array.from({length:cols}, (_, i) => String(r[i] ?? '')))}});
+  }
+  if (!content.length) throw Error('File Excel kosong');
+  return pdfFrom(content, {pageOrientation:wide ? 'landscape' : 'portrait', defaultStyle:{fontSize:9}});
+}
+async function excelSheets(buf, ext){
+  const wb = await readBook(buf);
+  return wb.SheetNames.map((n, i) => {
+    const sh = wb.Sheets[n];
+    const data = ext === 'csv' ? XLSX.utils.sheet_to_csv(sh) : JSON.stringify(XLSX.utils.sheet_to_json(sh, {defval:''}), null, 2);
+    return [new Blob([data]), `${wb.SheetNames.length > 1 ? `sheet${i+1}-` : ''}data.${ext}`];
+  });
+}
+async function csvToExcel(text){
+  await need('xlsx');
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(parseCSV(text.replace(/^\uFEFF/, ''))), 'Sheet1');
+  return new Blob([XLSX.write(wb, {type:'array', bookType:'xlsx'})]);
+}
+
+// [label, ekstensi yang diterima, fungsi -> daftar [blob, nama]]
+const one = (ext, fn) => async (f, name) => [[await fn(await f.arrayBuffer()), `${name}.${ext}`]];
+const DOCS = [
+  ['Word → PDF', '.docx', one('pdf', wordToPdf)],
+  ['Word → Teks', '.docx', one('txt', async b => { await need('mammoth'); return new Blob([(await mammoth.extractRawText({arrayBuffer:b})).value]); })],
+  ['Word → HTML', '.docx', one('html', async b => { await need('mammoth'); return new Blob(['<meta charset="utf-8">' + (await mammoth.convertToHtml({arrayBuffer:b})).value]); })],
+  ['PDF → Word (teks saja)', '.pdf', one('docx', async b => makeDocx((await pdfText(b)).join('\n\f\n')))],
+  ['PDF → Teks', '.pdf', one('txt', async b => new Blob([(await pdfText(b)).join('\n\n')]))],
+  ['PDF → JPG', '.pdf', async (f, name) => [await pdfToJpg(await f.arrayBuffer(), name)]],
+  ['Gabung PDF (pilih banyak)', '.pdf', async (f, name, all) => [[await mergePdf(all), 'gabungan.pdf']]],
+  ['Pisah PDF per halaman', '.pdf', async (f, name) => [[await splitPdf(await f.arrayBuffer(), name), name + '-halaman.zip']]],
+  ['Excel → PDF', '.xlsx,.xls', one('pdf', excelToPdf)],
+  ['Excel → CSV', '.xlsx,.xls', async f => excelSheets(await f.arrayBuffer(), 'csv')],
+  ['Excel → JSON', '.xlsx,.xls', async f => excelSheets(await f.arrayBuffer(), 'json')],
+  ['CSV → Excel', '.csv', async (f, name) => [[await csvToExcel(await f.text()), name + '.xlsx']]],
+  ['Teks → PDF', '.txt', async (f, name) => [[await pdfFrom((await f.text()).replace(/\r/g, '')), name + '.pdf']]],
+  ['Teks → Word', '.txt', async (f, name) => [[await makeDocx(await f.text()), name + '.docx']]]
+];
+fill($('docMode'), DOCS.map(d => d[0]));
+function setDoc(){
+  const i = $('docMode').selectedIndex;
+  $('docFile').accept = DOCS[i][1]; $('docFile').multiple = DOCS[i][0].startsWith('Gabung');
+  $('docFile').value = ''; $('docOut').textContent = '';
+}
+$('docMode').onchange = setDoc;
+setDoc();
+$('docGo').onclick = async () => {
+  const files = [...$('docFile').files], out = $('docOut');
+  if (!files.length) return out.textContent = 'Pilih file dulu';
+  out.textContent = 'Memproses...'; $('docGo').disabled = true;
+  try {
+    const f = files[0];
+    const results = await DOCS[$('docMode').selectedIndex][2](f, f.name.replace(/\.[^.]+$/, ''), files);
+    out.textContent = '';
+    results.forEach(([blob, name]) => link(out, blob, name));
+  } catch (e) { out.textContent = 'Gagal: ' + e.message; }
+  $('docGo').disabled = false;
+};
+
+/* ---------- Audio ke WAV 16-bit ---------- */
+function wav(a){
+  const ch = a.numberOfChannels, size = a.length * ch * 2, v = new DataView(new ArrayBuffer(44 + size));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o+i, c.charCodeAt(0)));
+  str(0,'RIFF'); v.setUint32(4, 36+size, true); str(8,'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, a.sampleRate, true); v.setUint32(28, a.sampleRate*ch*2, true);
+  v.setUint16(32, ch*2, true); v.setUint16(34, 16, true); str(36,'data'); v.setUint32(40, size, true);
+  const data = Array.from({length:ch}, (_, i) => a.getChannelData(i));
+  let o = 44;
+  for (let i = 0; i < a.length; i++) for (const d of data){
+    const x = Math.max(-1, Math.min(1, d[i]));
+    v.setInt16(o, x < 0 ? x*32768 : x*32767, true); o += 2;
+  }
+  return new Blob([v], {type:'audio/wav'});
+}
+$('audGo').onclick = async () => {
+  const f = $('audFile').files[0], out = $('audOut');
+  if (!f) return out.textContent = 'Pilih file dulu';
+  out.textContent = 'Memproses...';
+  const ctx = new AudioContext();
+  try {
+    const audio = await ctx.decodeAudioData(await f.arrayBuffer());
+    out.textContent = '';
+    link(out, wav(audio), f.name.replace(/\.[^.]+$/, '') + '.wav');
+  } catch { out.textContent = 'Format ini tidak bisa dibaca browser.'; }
+  ctx.close();
+};
+</script>
+</body>
+</html>
